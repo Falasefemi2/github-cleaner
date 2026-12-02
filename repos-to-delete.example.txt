@@ -1,0 +1,7 @@
+# One repository name per line. Blank lines and lines starting with # are ignored.
+# Names are matched exactly (case-insensitive); partial names are never deleted.
+#
+# Example:
+# old-project
+# repo-two
+# repo-three

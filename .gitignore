@@ -1,0 +1,18 @@
+# Build output
+/github-cleaner.exe
+/github-cleaner
+/dist/
+
+# Local secrets (never commit tokens)
+.env
+.env.*
+!.env.example
+
+# Local exports and delete lists
+/repositories.csv
+/repositories.json
+/repos-to-delete.txt
+
+# Test output
+*.test
+coverage.out
