@@ -50,13 +50,21 @@ func Load(ctx context.Context) (Config, error) {
 	return load(ctx, os.Getenv, GhAuthToken)
 }
 
-func load(ctx context.Context, getenv func(string) string, ghToken func(context.Context) (string, error)) (Config, error) {
+func load(
+	ctx context.Context,
+	getenv func(string) string,
+	ghToken func(context.Context) (string, error),
+) (Config, error) {
 	owner := strings.TrimSpace(getenv(OwnerEnv))
 	if owner == "" {
 		owner = DefaultOwner
 	}
 	if !ownerPattern.MatchString(owner) {
-		return Config{}, fmt.Errorf("invalid %s value %q: expected a GitHub username", OwnerEnv, owner)
+		return Config{}, fmt.Errorf(
+			"invalid %s value %q: expected a GitHub username",
+			OwnerEnv,
+			owner,
+		)
 	}
 
 	token, source, err := ResolveToken(ctx, getenv, ghToken)
@@ -67,8 +75,13 @@ func load(ctx context.Context, getenv func(string) string, ghToken func(context.
 	apiURL := strings.TrimRight(strings.TrimSpace(getenv(APIURLEnv)), "/")
 	if apiURL != "" {
 		parsed, err := url.Parse(apiURL)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return Config{}, fmt.Errorf("invalid %s value %q: expected an http(s) URL", APIURLEnv, apiURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") ||
+			parsed.Host == "" {
+			return Config{}, fmt.Errorf(
+				"invalid %s value %q: expected an http(s) URL",
+				APIURLEnv,
+				apiURL,
+			)
 		}
 	}
 
@@ -77,14 +90,31 @@ func load(ctx context.Context, getenv func(string) string, ghToken func(context.
 
 // ResolveToken returns the first available credential. The precedence is
 // GITHUB_TOKEN, then GH_TOKEN, then `gh auth token`.
-func ResolveToken(ctx context.Context, getenv func(string) string, ghToken func(context.Context) (string, error)) (string, string, error) {
-	for _, key := range []string{TokenEnv, GHTokenEnv} {
-		if token := strings.TrimSpace(getenv(key)); token != "" {
-			if err := validateToken(token); err != nil {
-				return "", "", fmt.Errorf("%s is set but %w", key, err)
-			}
-			return token, key, nil
+func ResolveToken(
+	ctx context.Context,
+	getenv func(string) string,
+	ghToken func(context.Context) (string, error),
+) (string, string, error) {
+	githubToken := strings.TrimSpace(getenv(TokenEnv))
+	ghTokenEnv := strings.TrimSpace(getenv(GHTokenEnv))
+	if githubToken != "" && ghTokenEnv != "" && githubToken != ghTokenEnv {
+		return "", "", fmt.Errorf(
+			"both %s and %s are set to different tokens; unset one to avoid using the wrong credential",
+			TokenEnv,
+			GHTokenEnv,
+		)
+	}
+	for _, credential := range []struct {
+		key   string
+		token string
+	}{{TokenEnv, githubToken}, {GHTokenEnv, ghTokenEnv}} {
+		if credential.token == "" {
+			continue
 		}
+		if err := validateToken(credential.token); err != nil {
+			return "", "", fmt.Errorf("%s is set but %w", credential.key, err)
+		}
+		return credential.token, credential.key, nil
 	}
 
 	if ghToken != nil {
@@ -97,11 +127,18 @@ func ResolveToken(ctx context.Context, getenv func(string) string, ghToken func(
 			return token, "gh auth token", nil
 		}
 		if !errors.Is(err, ErrGHNotFound) && !errors.Is(err, context.Canceled) {
-			return "", "", fmt.Errorf("%w. Set GITHUB_TOKEN (or GH_TOKEN) or run `gh auth login` (gh: %v)", ErrNoToken, err)
+			return "", "", fmt.Errorf(
+				"%w. Set GITHUB_TOKEN (or GH_TOKEN) or run `gh auth login` (gh: %v)",
+				ErrNoToken,
+				err,
+			)
 		}
 	}
 
-	return "", "", fmt.Errorf("%w. Set GITHUB_TOKEN or GH_TOKEN, or install the GitHub CLI and run `gh auth login`", ErrNoToken)
+	return "", "", fmt.Errorf(
+		"%w. Set GITHUB_TOKEN or GH_TOKEN, or install the GitHub CLI and run `gh auth login`",
+		ErrNoToken,
+	)
 }
 
 // GhAuthToken asks the GitHub CLI for its token. The token is returned to the

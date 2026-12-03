@@ -14,6 +14,8 @@ var (
 	ErrForbidden = errors.New("github permission denied")
 	// ErrNotFound means the repository or user does not exist.
 	ErrNotFound = errors.New("github resource not found")
+	// ErrValidation means GitHub rejected the request as invalid.
+	ErrValidation = errors.New("github API request validation failed")
 )
 
 // APIError is a non-success response from the GitHub API.

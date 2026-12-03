@@ -58,7 +58,14 @@ func TestNextPageFromLink(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := nextPageFromLink(tt.header)
 			if ok != tt.ok || got != tt.want {
-				t.Fatalf("nextPageFromLink(%q) = (%d, %v), want (%d, %v)", tt.header, got, ok, tt.want, tt.ok)
+				t.Fatalf(
+					"nextPageFromLink(%q) = (%d, %v), want (%d, %v)",
+					tt.header,
+					got,
+					ok,
+					tt.want,
+					tt.ok,
+				)
 			}
 		})
 	}

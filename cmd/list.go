@@ -104,14 +104,21 @@ Examples:
 				return err
 			}
 
-			fmt.Fprintf(cmd.OutOrStdout(), "Search %q: %d match(es) out of %d repositories\n\n", filter.Query, len(filtered), len(repos))
+			fmt.Fprintf(
+				cmd.OutOrStdout(),
+				"Search %q: %d match(es) out of %d repositories\n\n",
+				filter.Query,
+				len(filtered),
+				len(repos),
+			)
 			printRepositoryTable(cmd.OutOrStdout(), filtered, len(repos))
 			return nil
 		},
 	}
 
 	addFilterFlags(cmd, &filter)
-	cmd.Flags().BoolVar(&filter.NameOnly, "name-only", false, "match only repository names, not descriptions")
+	cmd.Flags().
+		BoolVar(&filter.NameOnly, "name-only", false, "match only repository names, not descriptions")
 	cmd.Flags().StringVar(&sortBy, "sort", "name", "sort by: name, updated, created")
 	return cmd
 }

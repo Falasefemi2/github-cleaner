@@ -85,6 +85,10 @@ Credentials are resolved in this order:
 2. `GH_TOKEN`
 3. `gh auth token` (if the GitHub CLI is installed and logged in)
 
+If both `GITHUB_TOKEN` and `GH_TOKEN` are set, they must contain the same
+credential. If they differ, the tool stops instead of silently selecting a
+possibly stale token; unset the old variable and retry.
+
 The token is read into memory, sent only to the GitHub API in the
 `Authorization` header, and never included in output or errors.
 
@@ -109,8 +113,9 @@ Create a token at <https://github.com/settings/tokens>.
 | Classic PAT | `repo` (private repo access) and **`delete_repo`** |
 | Fine-grained PAT | Repository access: **All repositories** (or all repos you may delete); Repository permissions: **Metadata: Read**, **Administration: Read and write** |
 
-`delete_repo` is the only scope that allows repository deletion. A token with
-`public_repo` only can read public repositories but cannot delete anything.
+For a classic PAT, `delete_repo` is required; for a fine-grained PAT,
+`Administration: Read and write` is required. A token with `public_repo` only
+can read public repositories but cannot delete anything.
 
 Set the token for the current PowerShell session:
 
@@ -366,6 +371,7 @@ default.** Nothing reaches GitHub's delete API unless `--execute` is supplied.
 | `--execute` | Actually delete the repositories |
 | `--dry-run` | Force preview mode; cannot be combined with `--execute` |
 | `--yes` | Skip the typed confirmation; requires `--execute` |
+| `--concurrency <n>` | Delete up to `n` repositories at once (default: `4`) |
 | `-h`, `--help` | Show help |
 
 Rules:
@@ -380,6 +386,10 @@ Rules:
 - Immediately before each delete, the repository is re-fetched and its
   owner/name are verified again. Renamed or transferred repositories are
   refused.
+- Live deletions use bounded concurrency. Each repository still completes its
+  fresh ownership check immediately before its delete, and results are printed
+  in the original selection order. Lower `--concurrency` if GitHub reports
+  secondary rate limits; use `--concurrency 1` for strictly sequential mode.
 - Results are reported per repository. A deletion failure makes the command
   exit non-zero and is never silently skipped.
 - Not-found or rejected names are reported but do not by themselves fail the
@@ -400,6 +410,9 @@ github-cleaner delete repo-one repo-two repo-three --execute
 
 # Read names from a file
 github-cleaner delete --file repos-to-delete.txt --execute
+
+# Faster bulk deletion with eight in-flight repositories
+github-cleaner delete --file repos-to-delete.txt --execute --yes --concurrency 8
 
 # Combine positional names with a file
 github-cleaner delete extra-repo --file repos-to-delete.txt --execute
@@ -520,6 +533,9 @@ github-cleaner interactive
 # 3. Quit with q, then repeat in live mode:
 github-cleaner interactive --execute
 ```
+
+Interactive live deletion also supports `--concurrency <n>` and defaults to
+four concurrent repositories.
 
 The header always shows `DRY RUN` or `LIVE`. The confirmation screen lists the
 selected repositories, warns if some selected repositories are hidden by the
@@ -747,6 +763,8 @@ No test uses real credentials or contacts `api.github.com`.
 | `401` / `token was rejected` | Token is invalid, expired, or revoked |
 | `403` on delete | Classic PAT needs `delete_repo`; fine-grained needs Administration: Read and write |
 | `404` on a repository you can see | Token may lack private-repo access, or the name/owner is wrong |
+| `422` on delete | GitHub rejected the request; inspect the API message for validation details |
+| both token variables conflict | Unset the stale variable; the tool never chooses between different credentials |
 | `rate limit exceeded` | Wait until the printed reset time |
 | `refusing to operate on another account` | Token belongs to a different login; set `GITHUB_OWNER` only if intentional |
 | `gh auth token failed` | Run `gh auth login`, or use `GITHUB_TOKEN` |

@@ -120,11 +120,18 @@ func (c *Client) ListRepositories(ctx context.Context, owner string) ([]Reposito
 
 		if next, ok := nextPageFromLink(resp.Header.Get("Link")); ok {
 			if next <= page {
-				return nil, fmt.Errorf("list repositories: pagination did not advance from page %d to page %d", page, next)
+				return nil, fmt.Errorf(
+					"list repositories: pagination did not advance from page %d to page %d",
+					page,
+					next,
+				)
 			}
 			page = next
 			if page > maxPages {
-				return nil, fmt.Errorf("list repositories: exceeded safety limit of %d pages", maxPages)
+				return nil, fmt.Errorf(
+					"list repositories: exceeded safety limit of %d pages",
+					maxPages,
+				)
 			}
 			continue
 		}
@@ -168,14 +175,24 @@ func (c *Client) DeleteRepository(ctx context.Context, owner, name string) error
 	}
 	if _, err := c.do(ctx, http.MethodDelete, repoPath(owner, name), nil, nil); err != nil {
 		if errors.Is(err, ErrForbidden) {
-			return fmt.Errorf("delete repository %s/%s: %w (classic tokens need the delete_repo scope; fine-grained tokens need Administration: read and write)", owner, name, err)
+			return fmt.Errorf(
+				"delete repository %s/%s: %w (classic tokens need the delete_repo scope; fine-grained tokens need Administration: read and write)",
+				owner,
+				name,
+				err,
+			)
 		}
 		return fmt.Errorf("delete repository %s/%s: %w", owner, name, err)
 	}
 	return nil
 }
 
-func (c *Client) do(ctx context.Context, method, path string, query url.Values, out any) (*http.Response, error) {
+func (c *Client) do(
+	ctx context.Context,
+	method, path string,
+	query url.Values,
+	out any,
+) (*http.Response, error) {
 	endpoint := c.baseURL + path
 	if len(query) > 0 {
 		endpoint += "?" + query.Encode()
@@ -246,7 +263,14 @@ func (c *Client) apiError(resp *http.Response, body []byte) error {
 
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
-		return fmt.Errorf("%w: the token was rejected; check that it is valid and has not expired", ErrUnauthorized)
+		return fmt.Errorf(
+			"%w: %s",
+			ErrUnauthorized,
+			apiMessage(
+				payload.Message,
+				"the token was rejected; check that it is valid and has not expired",
+			),
+		)
 	case http.StatusForbidden:
 		if payload.Message == "" {
 			return ErrForbidden
@@ -257,6 +281,12 @@ func (c *Client) apiError(resp *http.Response, body []byte) error {
 			return ErrNotFound
 		}
 		return fmt.Errorf("%w: %s", ErrNotFound, payload.Message)
+	case http.StatusUnprocessableEntity:
+		return fmt.Errorf(
+			"%w: %s",
+			ErrValidation,
+			apiMessage(payload.Message, "GitHub rejected the request"),
+		)
 	default:
 		return &APIError{
 			StatusCode:       resp.StatusCode,
@@ -264,6 +294,13 @@ func (c *Client) apiError(resp *http.Response, body []byte) error {
 			DocumentationURL: payload.DocumentationURL,
 		}
 	}
+}
+
+func apiMessage(message, fallback string) string {
+	if strings.TrimSpace(message) != "" {
+		return message
+	}
+	return fallback
 }
 
 func isRateLimited(resp *http.Response, message string) bool {

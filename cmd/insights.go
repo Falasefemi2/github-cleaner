@@ -37,10 +37,19 @@ These are suggestions only. This command never deletes a repository.`,
 				return err
 			}
 
-			insights := cleanup.BuildInsights(repos, time.Now(), time.Duration(staleDays)*24*time.Hour)
+			insights := cleanup.BuildInsights(
+				repos,
+				time.Now(),
+				time.Duration(staleDays)*24*time.Hour,
+			)
 			w := cmd.OutOrStdout()
 
-			fmt.Fprintf(w, "Cleanup insights for %s (%d repositories)\n\n", rt.cfg.Owner, len(repos))
+			fmt.Fprintf(
+				w,
+				"Cleanup insights for %s (%d repositories)\n\n",
+				rt.cfg.Owner,
+				len(repos),
+			)
 			printRepoSection(w, fmt.Sprintf("Not updated in %d+ days", staleDays), insights.Stale)
 			printRepoSection(w, "Archived", insights.Archived)
 			printRepoSection(w, "Forks", insights.Forks)
@@ -51,7 +60,8 @@ These are suggestions only. This command never deletes a repository.`,
 		},
 	}
 
-	cmd.Flags().IntVar(&staleDays, "stale-days", 365, "age in days before a repository is considered stale")
+	cmd.Flags().
+		IntVar(&staleDays, "stale-days", 365, "age in days before a repository is considered stale")
 	return cmd
 }
 
@@ -63,7 +73,13 @@ func printRepoSection(w io.Writer, title string, repos []github.Repository) {
 		return
 	}
 	for _, repo := range repos {
-		fmt.Fprintf(w, "  %-45s %-10s %s\n", truncate(repo.Name, 45), formatDate(repo.LastActivity()), repo.HTMLURL)
+		fmt.Fprintf(
+			w,
+			"  %-45s %-10s %s\n",
+			truncate(repo.Name, 45),
+			formatDate(repo.LastActivity()),
+			repo.HTMLURL,
+		)
 	}
 	fmt.Fprintln(w)
 }

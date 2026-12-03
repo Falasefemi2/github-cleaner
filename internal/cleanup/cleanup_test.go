@@ -60,15 +60,31 @@ func TestFilterRepositories(t *testing.T) {
 	}{
 		{name: "no filter", f: Filter{}, want: "frontend-app,frontend-old,ecommerce-api,empty"},
 		{name: "visibility private", f: Filter{Visibility: "private"}, want: "frontend-old"},
-		{name: "visibility public", f: Filter{Visibility: "public"}, want: "frontend-app,ecommerce-api,empty"},
+		{
+			name: "visibility public",
+			f:    Filter{Visibility: "public"},
+			want: "frontend-app,ecommerce-api,empty",
+		},
 		{name: "archived yes", f: Filter{Archived: "yes"}, want: "frontend-old"},
 		{name: "archived no", f: Filter{Archived: "no"}, want: "frontend-app,ecommerce-api,empty"},
 		{name: "fork yes", f: Filter{Fork: "yes"}, want: "ecommerce-api"},
 		{name: "fork no", f: Filter{Fork: "no"}, want: "frontend-app,frontend-old,empty"},
-		{name: "query name and description", f: Filter{Query: "frontend"}, want: "frontend-app,frontend-old,ecommerce-api"},
-		{name: "query name only", f: Filter{Query: "frontend", NameOnly: true}, want: "frontend-app,frontend-old"},
+		{
+			name: "query name and description",
+			f:    Filter{Query: "frontend"},
+			want: "frontend-app,frontend-old,ecommerce-api",
+		},
+		{
+			name: "query name only",
+			f:    Filter{Query: "frontend", NameOnly: true},
+			want: "frontend-app,frontend-old",
+		},
 		{name: "query case insensitive", f: Filter{Query: "REACT"}, want: "frontend-app"},
-		{name: "combined", f: Filter{Query: "frontend", Fork: "no", Archived: "no"}, want: "frontend-app"},
+		{
+			name: "combined",
+			f:    Filter{Query: "frontend", Fork: "no", Archived: "no"},
+			want: "frontend-app",
+		},
 		{name: "no matches", f: Filter{Query: "does-not-exist"}, want: ""},
 	}
 

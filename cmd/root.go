@@ -113,7 +113,10 @@ func newAuthCmd() *cobra.Command {
 			fmt.Fprintf(out, "Authenticated as:  %s\n", login)
 			fmt.Fprintf(out, "Configured owner:  %s\n", cfg.Owner)
 			if !strings.EqualFold(login, cfg.Owner) {
-				fmt.Fprintln(out, "Status:            MISMATCH — commands that fetch or delete repositories will refuse to run")
+				fmt.Fprintln(
+					out,
+					"Status:            MISMATCH — commands that fetch or delete repositories will refuse to run",
+				)
 				return nil
 			}
 			fmt.Fprintln(out, "Status:            OK")

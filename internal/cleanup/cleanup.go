@@ -26,7 +26,10 @@ func (f Filter) Validate() error {
 	switch strings.ToLower(strings.TrimSpace(f.Visibility)) {
 	case "", "all", "public", "private", "internal":
 	default:
-		return fmt.Errorf("invalid visibility %q: expected all, public, private, or internal", f.Visibility)
+		return fmt.Errorf(
+			"invalid visibility %q: expected all, public, private, or internal",
+			f.Visibility,
+		)
 	}
 	if _, err := parseTriState(f.Archived); err != nil {
 		return fmt.Errorf("invalid archived filter: %w", err)
@@ -181,7 +184,13 @@ func similarNames(repos []github.Repository) []NameGroup {
 			continue
 		}
 		sortByName(group)
-		out = append(out, NameGroup{Key: strings.TrimPrefix(strings.TrimPrefix(key, "normalized:"), "prefix:"), Repositories: group})
+		out = append(
+			out,
+			NameGroup{
+				Key:          strings.TrimPrefix(strings.TrimPrefix(key, "normalized:"), "prefix:"),
+				Repositories: group,
+			},
+		)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out

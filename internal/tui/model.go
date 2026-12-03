@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -25,6 +26,7 @@ type Options struct {
 	Client       API
 	Owner        string
 	DryRun       bool
+	Concurrency  int
 	Context      context.Context
 }
 
@@ -341,37 +343,57 @@ func (m Model) deleteCmd(targets []github.Repository) tea.Cmd {
 
 	return func() tea.Msg {
 		results := make([]Result, 0, len(targets))
-		for _, target := range targets {
-			if err := ctx.Err(); err != nil {
-				results = append(results, Result{Name: target.Name, Err: err})
-				continue
-			}
-
-			fresh, err := client.GetRepository(ctx, owner, target.Name)
-			if err != nil {
-				results = append(results, Result{Name: target.Name, Err: fmt.Errorf("ownership check failed: %w", err)})
-				continue
-			}
-			if !strings.EqualFold(fresh.Owner.Login, owner) {
-				results = append(results, Result{
-					Name: target.Name,
-					Err:  fmt.Errorf("refusing to delete: repository is now owned by %q", fresh.Owner.Login),
-				})
-				continue
-			}
-			if !strings.EqualFold(fresh.Name, target.Name) {
-				results = append(results, Result{
-					Name: target.Name,
-					Err:  fmt.Errorf("refusing to delete: repository name changed to %q", fresh.Name),
-				})
-				continue
-			}
-			if err := client.DeleteRepository(ctx, owner, fresh.Name); err != nil {
-				results = append(results, Result{Name: target.Name, Err: err})
-				continue
-			}
-			results = append(results, Result{Name: target.Name})
+		resultsByIndex := make([]Result, len(targets))
+		workers := m.opts.Concurrency
+		if workers <= 0 {
+			workers = 1
 		}
+		if workers > len(targets) {
+			workers = len(targets)
+		}
+		jobs := make(chan int)
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for range workers {
+			go func() {
+				defer wg.Done()
+				for index := range jobs {
+					target := targets[index]
+					resultsByIndex[index] = Result{Name: target.Name}
+					if err := ctx.Err(); err != nil {
+						resultsByIndex[index].Err = err
+						continue
+					}
+
+					fresh, err := client.GetRepository(ctx, owner, target.Name)
+					if err != nil {
+						resultsByIndex[index].Err = fmt.Errorf("ownership check failed: %w", err)
+						continue
+					}
+					if !strings.EqualFold(fresh.Owner.Login, owner) {
+						resultsByIndex[index].Err = fmt.Errorf(
+							"refusing to delete: repository is now owned by %q",
+							fresh.Owner.Login,
+						)
+						continue
+					}
+					if !strings.EqualFold(fresh.Name, target.Name) {
+						resultsByIndex[index].Err = fmt.Errorf(
+							"refusing to delete: repository name changed to %q",
+							fresh.Name,
+						)
+						continue
+					}
+					resultsByIndex[index].Err = client.DeleteRepository(ctx, owner, fresh.Name)
+				}
+			}()
+		}
+		for index := range targets {
+			jobs <- index
+		}
+		close(jobs)
+		wg.Wait()
+		results = append(results, resultsByIndex...)
 		return deleteFinishedMsg{results: results}
 	}
 }

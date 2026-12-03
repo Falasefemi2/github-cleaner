@@ -47,14 +47,19 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if rateLimited {
 			w.Header().Set("X-RateLimit-Remaining", "0")
 			w.Header().Set("X-RateLimit-Reset", fmt.Sprintf("%d", time.Now().Add(time.Hour).Unix()))
-			f.writeJSON(w, http.StatusForbidden, map[string]string{"message": "API rate limit exceeded"})
+			f.writeJSON(
+				w,
+				http.StatusForbidden,
+				map[string]string{"message": "API rate limit exceeded"},
+			)
 			return
 		}
 
 		page := r.URL.Query().Get("page")
 		switch page {
 		case "1":
-			w.Header().Set("Link", fmt.Sprintf(`<%s/user/repos?page=2&per_page=100>; rel="next"`, "http://"+r.Host))
+			w.Header().
+				Set("Link", fmt.Sprintf(`<%s/user/repos?page=2&per_page=100>; rel="next"`, "http://"+r.Host))
 			f.writeJSON(w, http.StatusOK, f.repos[:2])
 		case "2":
 			f.writeJSON(w, http.StatusOK, f.repos[2:])
@@ -91,7 +96,11 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.writeJSON(w, http.StatusOK, repo)
 		case http.MethodDelete:
 			if f.deleteFail == name {
-				f.writeJSON(w, http.StatusForbidden, map[string]string{"message": "Must have admin rights to Repository."})
+				f.writeJSON(
+					w,
+					http.StatusForbidden,
+					map[string]string{"message": "Must have admin rights to Repository."},
+				)
 				return
 			}
 			f.mu.Lock()
@@ -99,7 +108,11 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
 		default:
-			f.writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"message": "Method not allowed"})
+			f.writeJSON(
+				w,
+				http.StatusMethodNotAllowed,
+				map[string]string{"message": "Method not allowed"},
+			)
 		}
 
 	default:
@@ -151,7 +164,10 @@ func newCLIHarness(t *testing.T) (*fakeGitHub, func(input string, args ...string
 		login: "Falasefemi2",
 		repos: []github.Repository{
 			cliRepo("old-project"),
-			cliRepo("frontend-app", func(r *github.Repository) { r.Description = "React frontend" }),
+			cliRepo(
+				"frontend-app",
+				func(r *github.Repository) { r.Description = "React frontend" },
+			),
 			cliRepo("archived-repo", func(r *github.Repository) {
 				r.Archived = true
 				r.Visibility = "private"
@@ -308,7 +324,8 @@ func TestCLIDeleteReportsNotFound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("delete: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "Not found in Falasefemi2's repositories") || !strings.Contains(out, "missing") {
+	if !strings.Contains(out, "Not found in Falasefemi2's repositories") ||
+		!strings.Contains(out, "missing") {
 		t.Fatalf("missing not-found report:\n%s", out)
 	}
 	if deleted := fake.deletedNames(); len(deleted) != 0 {
@@ -435,7 +452,8 @@ func TestCLIAuthShowsSourceWithoutToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("auth: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "GITHUB_TOKEN") || !strings.Contains(out, "Authenticated as:  Falasefemi2") {
+	if !strings.Contains(out, "GITHUB_TOKEN") ||
+		!strings.Contains(out, "Authenticated as:  Falasefemi2") {
 		t.Fatalf("auth output:\n%s", out)
 	}
 	if strings.Contains(out, "test-token") {
@@ -454,7 +472,10 @@ func TestCLIInteractiveRejectsNonTerminalBeforeFetching(t *testing.T) {
 		t.Fatalf("error = %v, want terminal guidance", err)
 	}
 	if fake.listCount() != 0 {
-		t.Fatalf("interactive fetched repositories before checking the terminal: %d requests", fake.listCount())
+		t.Fatalf(
+			"interactive fetched repositories before checking the terminal: %d requests",
+			fake.listCount(),
+		)
 	}
 	if deleted := fake.deletedNames(); len(deleted) != 0 {
 		t.Fatalf("interactive deleted repositories: %v", deleted)

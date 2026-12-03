@@ -55,8 +55,13 @@ func (m Model) renderList() string {
 	if !m.opts.DryRun {
 		modeLabel = paint(ansiRed, "LIVE")
 	}
-	fmt.Fprintf(&b, "%s  %s\n",
-		paint(ansiBold, fmt.Sprintf("github-cleaner | %s | %d repositories", m.opts.Owner, len(m.all))),
+	fmt.Fprintf(
+		&b,
+		"%s  %s\n",
+		paint(
+			ansiBold,
+			fmt.Sprintf("github-cleaner | %s | %d repositories", m.opts.Owner, len(m.all)),
+		),
 		modeLabel,
 	)
 	fmt.Fprintf(&b, "%s\n", paint(ansiDim, fmt.Sprintf("%d selected", len(m.selected))))
@@ -71,29 +76,58 @@ func (m Model) renderList() string {
 	case m.query != "":
 		fmt.Fprintf(&b, "%s\n", paint(ansiDim, fmt.Sprintf("Filter: %q (esc clears)", m.query)))
 	default:
-		fmt.Fprintln(&b, paint(ansiDim, "Press / to search, space to select, enter for details, d to delete."))
+		fmt.Fprintln(
+			&b,
+			paint(ansiDim, "Press / to search, space to select, enter for details, d to delete."),
+		)
 	}
 
 	rows := m.pageSize()
 	if len(m.all) == 0 {
-		fmt.Fprintf(&b, "\n%s\n", paint(ansiYellow, fmt.Sprintf("No repositories found for %s.", m.opts.Owner)))
+		fmt.Fprintf(
+			&b,
+			"\n%s\n",
+			paint(ansiYellow, fmt.Sprintf("No repositories found for %s.", m.opts.Owner)),
+		)
 		b.WriteString(m.renderFooter())
 		return b.String()
 	}
 	if len(m.visible) == 0 {
-		fmt.Fprintf(&b, "\n%s\n", paint(ansiYellow, fmt.Sprintf("No repositories match %q.", m.query)))
+		fmt.Fprintf(
+			&b,
+			"\n%s\n",
+			paint(ansiYellow, fmt.Sprintf("No repositories match %q.", m.query)),
+		)
 		b.WriteString(m.renderFooter())
 		return b.String()
 	}
 
 	start, end := m.window(rows)
-	fmt.Fprintln(&b, paint(ansiDim, fmt.Sprintf("  [ ] %-*s %-7s %-10s %-2s %s", m.nameWidth(), "NAME", "VIS", "UPDATED", "AF", "DESCRIPTION")))
+	fmt.Fprintln(
+		&b,
+		paint(
+			ansiDim,
+			fmt.Sprintf(
+				"  [ ] %-*s %-7s %-10s %-2s %s",
+				m.nameWidth(),
+				"NAME",
+				"VIS",
+				"UPDATED",
+				"AF",
+				"DESCRIPTION",
+			),
+		),
+	)
 	for i := start; i < end; i++ {
 		b.WriteString(m.renderRow(m.visible[i], i == m.cursor))
 		b.WriteByte('\n')
 	}
 	if start > 0 || end < len(m.visible) {
-		fmt.Fprintf(&b, "%s\n", paint(ansiDim, fmt.Sprintf("  showing %d-%d of %d", start+1, end, len(m.visible))))
+		fmt.Fprintf(
+			&b,
+			"%s\n",
+			paint(ansiDim, fmt.Sprintf("  showing %d-%d of %d", start+1, end, len(m.visible))),
+		)
 	}
 
 	b.WriteString(m.renderFooter())
@@ -212,7 +246,13 @@ func (m Model) renderConfirm() string {
 		fmt.Fprintln(&b, paint(ansiGreen, "DRY RUN: No repository will be deleted."))
 	} else {
 		fmt.Fprintf(&b, "%s\n\n", paint(ansiRed+ansiBold, "Confirm deletion (LIVE)"))
-		fmt.Fprintln(&b, paint(ansiRed, "These repositories will be permanently deleted. This cannot be undone."))
+		fmt.Fprintln(
+			&b,
+			paint(
+				ansiRed,
+				"These repositories will be permanently deleted. This cannot be undone.",
+			),
+		)
 	}
 	fmt.Fprintf(&b, "\n%d selected repository(ies):\n\n", len(m.confirm))
 
@@ -225,11 +265,27 @@ func (m Model) renderConfirm() string {
 			fmt.Fprintf(&b, "  ... and %d more\n", len(m.confirm)-i)
 			break
 		}
-		fmt.Fprintf(&b, "  - %-40s %-7s %s\n", clip(repo.Name, 40), repo.VisibilityLabel(), clip(repo.HTMLURL, max(10, m.width-60)))
+		fmt.Fprintf(
+			&b,
+			"  - %-40s %-7s %s\n",
+			clip(repo.Name, 40),
+			repo.VisibilityLabel(),
+			clip(repo.HTMLURL, max(10, m.width-60)),
+		)
 	}
 
 	if hidden := m.hiddenSelected(); hidden > 0 {
-		fmt.Fprintf(&b, "\n%s\n", paint(ansiYellow, fmt.Sprintf("Note: %d selected repository(ies) are hidden by the current search filter.", hidden)))
+		fmt.Fprintf(
+			&b,
+			"\n%s\n",
+			paint(
+				ansiYellow,
+				fmt.Sprintf(
+					"Note: %d selected repository(ies) are hidden by the current search filter.",
+					hidden,
+				),
+			),
+		)
 	}
 
 	b.WriteString("\n")
@@ -288,7 +344,13 @@ func (m Model) renderResults() string {
 		case result.DryRun:
 			fmt.Fprintf(&b, "  DRY RUN  %s\n", result.Name)
 		case result.Err != nil:
-			fmt.Fprintf(&b, "  %s  %s: %s\n", paint(ansiRed, "FAILED "), result.Name, clip(oneLine(result.Err.Error()), max(20, m.width-30)))
+			fmt.Fprintf(
+				&b,
+				"  %s  %s: %s\n",
+				paint(ansiRed, "FAILED "),
+				result.Name,
+				clip(oneLine(result.Err.Error()), max(20, m.width-30)),
+			)
 		default:
 			fmt.Fprintf(&b, "  %s  %s\n", paint(ansiGreen, "DELETED"), result.Name)
 		}

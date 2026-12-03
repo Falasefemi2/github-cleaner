@@ -103,7 +103,7 @@ func TestAuthenticatedUserErrors(t *testing.T) {
 			status:     http.StatusUnauthorized,
 			body:       map[string]string{"message": "Bad credentials"},
 			wantErr:    ErrUnauthorized,
-			wantInText: "token was rejected",
+			wantInText: "Bad credentials",
 		},
 		{
 			name:       "server error",
@@ -164,13 +164,15 @@ func TestListRepositoriesFollowsLinkHeader(t *testing.T) {
 		switch page {
 		case "1":
 			// Deliberately short: the Link header, not page size, drives pagination.
-			w.Header().Set("Link", fmt.Sprintf(`<%s/user/repos?page=2&per_page=100>; rel="next", <%s/user/repos?page=3&per_page=100>; rel="last"`, srv.URL, srv.URL))
+			w.Header().
+				Set("Link", fmt.Sprintf(`<%s/user/repos?page=2&per_page=100>; rel="next", <%s/user/repos?page=3&per_page=100>; rel="last"`, srv.URL, srv.URL))
 			writeJSON(t, w, http.StatusOK, []any{
 				repositoryPayload("alpha", "Falasefemi2"),
 				repositoryPayload("beta", "Falasefemi2"),
 			})
 		case "2":
-			w.Header().Set("Link", fmt.Sprintf(`<%s/user/repos?page=3&per_page=100>; rel="next"`, srv.URL))
+			w.Header().
+				Set("Link", fmt.Sprintf(`<%s/user/repos?page=3&per_page=100>; rel="next"`, srv.URL))
 			writeJSON(t, w, http.StatusOK, []any{
 				repositoryPayload("gamma", "Falasefemi2"),
 				repositoryPayload("not-mine", "someone-else"),
@@ -360,11 +362,26 @@ func TestRepositoryReferenceValidation(t *testing.T) {
 		name string
 		call func() error
 	}{
-		{"empty name", func() error { _, err := client.GetRepository(context.Background(), "Falasefemi2", ""); return err }},
-		{"slash in name", func() error { _, err := client.GetRepository(context.Background(), "Falasefemi2", "a/b"); return err }},
-		{"empty owner", func() error { _, err := client.GetRepository(context.Background(), "", "repo"); return err }},
-		{"slash in owner", func() error { _, err := client.GetRepository(context.Background(), "a/b", "repo"); return err }},
-		{"delete slash", func() error { return client.DeleteRepository(context.Background(), "Falasefemi2", "a/b") }},
+		{
+			"empty name",
+			func() error { _, err := client.GetRepository(context.Background(), "Falasefemi2", ""); return err },
+		},
+		{
+			"slash in name",
+			func() error { _, err := client.GetRepository(context.Background(), "Falasefemi2", "a/b"); return err },
+		},
+		{
+			"empty owner",
+			func() error { _, err := client.GetRepository(context.Background(), "", "repo"); return err },
+		},
+		{
+			"slash in owner",
+			func() error { _, err := client.GetRepository(context.Background(), "a/b", "repo"); return err },
+		},
+		{
+			"delete slash",
+			func() error { return client.DeleteRepository(context.Background(), "Falasefemi2", "a/b") },
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -383,7 +400,11 @@ func TestDeleteRepository(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	if err := client.DeleteRepository(context.Background(), "Falasefemi2", "old-project"); err != nil {
+	if err := client.DeleteRepository(
+		context.Background(),
+		"Falasefemi2",
+		"old-project",
+	); err != nil {
 		t.Fatalf("DeleteRepository: %v", err)
 	}
 }
@@ -404,11 +425,25 @@ func TestDeleteRepositoryErrors(t *testing.T) {
 			wantInText: "delete_repo",
 		},
 		{
+			name:       "authentication failure",
+			status:     http.StatusUnauthorized,
+			body:       map[string]string{"message": "Bad credentials"},
+			wantErr:    ErrUnauthorized,
+			wantInText: "Bad credentials",
+		},
+		{
 			name:       "not found",
 			status:     http.StatusNotFound,
 			body:       map[string]string{"message": "Not Found"},
 			wantErr:    ErrNotFound,
 			wantInText: "old-project",
+		},
+		{
+			name:       "validation failure",
+			status:     http.StatusUnprocessableEntity,
+			body:       map[string]string{"message": "Repository name is invalid"},
+			wantErr:    ErrValidation,
+			wantInText: "Repository name is invalid",
 		},
 	}
 

@@ -67,6 +67,7 @@ Examples:
 	}
 
 	cmd.Flags().StringVar(&format, "format", "csv", "export format: csv or json")
-	cmd.Flags().StringVarP(&output, "output", "o", "", "output file (default repositories.<format>; use - for stdout)")
+	cmd.Flags().
+		StringVarP(&output, "output", "o", "", "output file (default repositories.<format>; use - for stdout)")
 	return cmd
 }

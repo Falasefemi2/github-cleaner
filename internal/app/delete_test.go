@@ -36,7 +36,10 @@ func (f *fakeClient) ListRepositories(context.Context, string) ([]github.Reposit
 	return append([]github.Repository(nil), f.repos...), nil
 }
 
-func (f *fakeClient) GetRepository(_ context.Context, owner, name string) (github.Repository, error) {
+func (f *fakeClient) GetRepository(
+	_ context.Context,
+	owner, name string,
+) (github.Repository, error) {
 	f.getCalls = append(f.getCalls, owner+"/"+name)
 	if f.getFunc != nil {
 		return f.getFunc(owner, name)
@@ -75,8 +78,16 @@ func TestVerifyAccount(t *testing.T) {
 	}{
 		{name: "match", client: &fakeClient{login: "Falasefemi2"}},
 		{name: "case insensitive", client: &fakeClient{login: "falasefemi2"}},
-		{name: "mismatch", client: &fakeClient{login: "someone-else"}, wantErr: "refusing to operate on another account"},
-		{name: "api error", client: &fakeClient{login: "Falasefemi2", userErr: errors.New("boom")}, wantErr: "verify GitHub account"},
+		{
+			name:    "mismatch",
+			client:  &fakeClient{login: "someone-else"},
+			wantErr: "refusing to operate on another account",
+		},
+		{
+			name:    "api error",
+			client:  &fakeClient{login: "Falasefemi2", userErr: errors.New("boom")},
+			wantErr: "verify GitHub account",
+		},
 	}
 
 	for _, tt := range tests {
@@ -138,9 +149,17 @@ func TestPlanDeletion(t *testing.T) {
 		wantDup     int
 	}{
 		{name: "exact", requested: []string{"old-project"}, wantTargets: "old-project"},
-		{name: "case insensitive exact", requested: []string{"OLD-PROJECT"}, wantTargets: "old-project"},
+		{
+			name:        "case insensitive exact",
+			requested:   []string{"OLD-PROJECT"},
+			wantTargets: "old-project",
+		},
 		{name: "never partial", requested: []string{"old"}, wantMissing: "old"},
-		{name: "multiple preserves order", requested: []string{"repo", "old-project"}, wantTargets: "repo,old-project"},
+		{
+			name:        "multiple preserves order",
+			requested:   []string{"repo", "old-project"},
+			wantTargets: "repo,old-project",
+		},
 		{name: "duplicates", requested: []string{"repo", "REPO"}, wantTargets: "repo", wantDup: 1},
 		{name: "not found", requested: []string{"nope"}, wantMissing: "nope"},
 		{name: "slash rejected", requested: []string{"Falasefemi2/repo"}, wantInvalid: 1},
@@ -158,7 +177,12 @@ func TestPlanDeletion(t *testing.T) {
 				t.Errorf("not found = %q, want %q", got, tt.wantMissing)
 			}
 			if len(plan.Invalid) != tt.wantInvalid {
-				t.Errorf("invalid = %d, want %d (%+v)", len(plan.Invalid), tt.wantInvalid, plan.Invalid)
+				t.Errorf(
+					"invalid = %d, want %d (%+v)",
+					len(plan.Invalid),
+					tt.wantInvalid,
+					plan.Invalid,
+				)
 			}
 			if len(plan.Duplicates) != tt.wantDup {
 				t.Errorf("duplicates = %d, want %d", len(plan.Duplicates), tt.wantDup)
@@ -191,7 +215,11 @@ func TestDeleteRunnerDryRunNeverDeletes(t *testing.T) {
 		t.Fatal("confirmation must not be requested during a dry run")
 	}
 	if len(client.deleteCalls) != 0 || len(client.getCalls) != 0 {
-		t.Fatalf("dry run made destructive calls: delete=%v get=%v", client.deleteCalls, client.getCalls)
+		t.Fatalf(
+			"dry run made destructive calls: delete=%v get=%v",
+			client.deleteCalls,
+			client.getCalls,
+		)
 	}
 	if !report.DryRun || len(report.Deleted) != 0 {
 		t.Fatalf("unexpected report: %+v", report)
@@ -390,7 +418,8 @@ func TestDeleteRunnerPreflightFailureIsReported(t *testing.T) {
 	if len(client.deleteCalls) != 0 {
 		t.Fatalf("delete called after failed preflight: %v", client.deleteCalls)
 	}
-	if len(report.Failed) != 1 || !strings.Contains(report.Failed[0].Err.Error(), "ownership check failed") {
+	if len(report.Failed) != 1 ||
+		!strings.Contains(report.Failed[0].Err.Error(), "ownership check failed") {
 		t.Fatalf("failed = %+v", report.Failed)
 	}
 }
@@ -435,7 +464,12 @@ func TestDeleteRunnerNothingFound(t *testing.T) {
 
 func TestDeleteRunnerListError(t *testing.T) {
 	client := &fakeClient{listErr: errors.New("rate limited")}
-	runner := &DeleteRunner{Client: client, Owner: "Falasefemi2", Out: &bytes.Buffer{}, DryRun: true}
+	runner := &DeleteRunner{
+		Client: client,
+		Owner:  "Falasefemi2",
+		Out:    &bytes.Buffer{},
+		DryRun: true,
+	}
 	_, err := runner.Run(context.Background(), []string{"repo"})
 	if err == nil || !strings.Contains(err.Error(), "rate limited") {
 		t.Fatalf("error = %v", err)

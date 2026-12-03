@@ -15,8 +15,10 @@ import (
 )
 
 func addFilterFlags(cmd *cobra.Command, filter *cleanup.Filter) {
-	cmd.Flags().StringVar(&filter.Visibility, "visibility", "all", "filter by visibility: all, public, private, internal")
-	cmd.Flags().StringVar(&filter.Archived, "archived", "any", "filter archived status: any, yes, no")
+	cmd.Flags().
+		StringVar(&filter.Visibility, "visibility", "all", "filter by visibility: all, public, private, internal")
+	cmd.Flags().
+		StringVar(&filter.Archived, "archived", "any", "filter archived status: any, yes, no")
 	cmd.Flags().StringVar(&filter.Fork, "fork", "any", "filter fork status: any, yes, no")
 
 	// Allow the shorthand `--archived` / `--fork` to mean "yes".

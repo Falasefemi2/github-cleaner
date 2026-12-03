@@ -103,7 +103,6 @@ func TestTokenPrecedence(t *testing.T) {
 
 	token, source, err := ResolveToken(context.Background(), envFunc(map[string]string{
 		"GITHUB_TOKEN": "first",
-		"GH_TOKEN":     "second",
 	}), gh)
 	if err != nil {
 		t.Fatalf("ResolveToken: %v", err)
@@ -126,10 +125,31 @@ func TestTokenPrecedence(t *testing.T) {
 	}
 }
 
+func TestResolveTokenRejectsConflictingEnvironmentTokens(t *testing.T) {
+	_, _, err := ResolveToken(context.Background(), envFunc(map[string]string{
+		"GITHUB_TOKEN": "first-token",
+		"GH_TOKEN":     "second-token",
+	}), nil)
+	if err == nil {
+		t.Fatal("expected conflicting token error")
+	}
+	if !strings.Contains(err.Error(), "different tokens") {
+		t.Fatalf("error = %q, want conflict guidance", err)
+	}
+	if strings.Contains(err.Error(), "first-token") ||
+		strings.Contains(err.Error(), "second-token") {
+		t.Fatalf("error leaked a token: %q", err)
+	}
+}
+
 func TestTokenFromGitHubCLI(t *testing.T) {
-	token, source, err := ResolveToken(context.Background(), envFunc(nil), func(context.Context) (string, error) {
-		return "  gh-token\n", nil
-	})
+	token, source, err := ResolveToken(
+		context.Background(),
+		envFunc(nil),
+		func(context.Context) (string, error) {
+			return "  gh-token\n", nil
+		},
+	)
 	if err != nil {
 		t.Fatalf("ResolveToken: %v", err)
 	}
@@ -142,21 +162,30 @@ func TestTokenFromGitHubCLI(t *testing.T) {
 }
 
 func TestNoTokenAvailable(t *testing.T) {
-	_, _, err := ResolveToken(context.Background(), envFunc(nil), func(context.Context) (string, error) {
-		return "", ErrGHNotFound
-	})
+	_, _, err := ResolveToken(
+		context.Background(),
+		envFunc(nil),
+		func(context.Context) (string, error) {
+			return "", ErrGHNotFound
+		},
+	)
 	if !errors.Is(err, ErrNoToken) {
 		t.Fatalf("error = %v, want ErrNoToken", err)
 	}
-	if !strings.Contains(err.Error(), "GITHUB_TOKEN") || !strings.Contains(err.Error(), "gh auth login") {
+	if !strings.Contains(err.Error(), "GITHUB_TOKEN") ||
+		!strings.Contains(err.Error(), "gh auth login") {
 		t.Fatalf("error = %q, want setup instructions", err)
 	}
 }
 
 func TestGitHubCLIFailureIsReported(t *testing.T) {
-	_, _, err := ResolveToken(context.Background(), envFunc(nil), func(context.Context) (string, error) {
-		return "", errors.New("not logged in")
-	})
+	_, _, err := ResolveToken(
+		context.Background(),
+		envFunc(nil),
+		func(context.Context) (string, error) {
+			return "", errors.New("not logged in")
+		},
+	)
 	if !errors.Is(err, ErrNoToken) {
 		t.Fatalf("error = %v, want ErrNoToken", err)
 	}

@@ -15,8 +15,9 @@ import (
 
 func newInteractiveCmd() *cobra.Command {
 	var (
-		execute bool
-		dryRun  bool
+		execute     bool
+		dryRun      bool
+		concurrency int
 	)
 
 	cmd := &cobra.Command{
@@ -57,6 +58,7 @@ Examples:
 				Client:       rt.client,
 				Owner:        rt.cfg.Owner,
 				DryRun:       !execute || dryRun,
+				Concurrency:  concurrency,
 				Context:      ctx,
 			})
 			if err != nil {
@@ -81,6 +83,13 @@ Examples:
 
 	cmd.Flags().BoolVar(&execute, "execute", false, "enable live deletion after confirmation (default is dry run)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "force dry-run mode; cannot be combined with --execute")
+	cmd.Flags().IntVar(&concurrency, "concurrency", 4, "maximum repositories to delete concurrently")
+	cmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		if concurrency < 1 {
+			return errors.New("--concurrency must be at least 1")
+		}
+		return nil
+	}
 	return cmd
 }
 

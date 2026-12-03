@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 
 	"github.com/Falasefemi2/github-cleaner/internal/github"
 )
@@ -45,7 +46,10 @@ func PlanDeletion(owner string, requested []string, repos []github.Repository) D
 	for _, raw := range requested {
 		name := strings.TrimSpace(raw)
 		if name == "" {
-			plan.Invalid = append(plan.Invalid, InvalidName{Name: raw, Reason: "empty repository name"})
+			plan.Invalid = append(
+				plan.Invalid,
+				InvalidName{Name: raw, Reason: "empty repository name"},
+			)
 			continue
 		}
 		if strings.ContainsAny(name, `/\`) {
@@ -109,11 +113,12 @@ type ConfirmFunc func(ctx context.Context, plan DeletePlan) (bool, error)
 // DeleteRunner performs dry-run and real deletions. It never deletes without
 // an explicit confirmation callback.
 type DeleteRunner struct {
-	Client  RepositoryAPI
-	Owner   string
-	Out     io.Writer
-	DryRun  bool
-	Confirm ConfirmFunc
+	Client      RepositoryAPI
+	Owner       string
+	Out         io.Writer
+	DryRun      bool
+	Confirm     ConfirmFunc
+	Concurrency int
 }
 
 // Run resolves names, prints exactly what would be deleted, and either stops
@@ -138,7 +143,10 @@ func (r *DeleteRunner) Run(ctx context.Context, names []string) (DeleteReport, e
 
 	if r.DryRun {
 		fmt.Fprintln(r.out(), "DRY RUN: No repository has been deleted.")
-		fmt.Fprintln(r.out(), "This is a permanent action. Re-run with --execute to delete the repositories above.")
+		fmt.Fprintln(
+			r.out(),
+			"This is a permanent action. Re-run with --execute to delete the repositories above.",
+		)
 		return report, nil
 	}
 
@@ -157,26 +165,64 @@ func (r *DeleteRunner) Run(ctx context.Context, names []string) (DeleteReport, e
 	}
 	report.Confirmed = true
 
-	for i, target := range plan.Targets {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			for _, remaining := range plan.Targets[i:] {
-				report.Failed = append(report.Failed, DeleteFailure{Name: remaining.Name, Err: ctxErr})
-				fmt.Fprintf(r.out(), "FAILED   %s: %v\n", remaining.Name, ctxErr)
-			}
-			break
-		}
-
-		if err := r.deleteOne(ctx, target); err != nil {
-			report.Failed = append(report.Failed, DeleteFailure{Name: target.Name, Err: err})
-			fmt.Fprintf(r.out(), "FAILED   %s: %v\n", target.Name, err)
+	results := r.deleteTargets(ctx, plan.Targets)
+	for _, result := range results {
+		if result.Err != nil {
+			report.Failed = append(report.Failed, DeleteFailure{Name: result.Name, Err: result.Err})
+			fmt.Fprintf(r.out(), "FAILED   %s: %v\n", result.Name, result.Err)
 			continue
 		}
-		report.Deleted = append(report.Deleted, target.Name)
-		fmt.Fprintf(r.out(), "DELETED  %s\n", target.Name)
+		report.Deleted = append(report.Deleted, result.Name)
+		fmt.Fprintf(r.out(), "DELETED  %s\n", result.Name)
 	}
 
 	r.printSummary(report)
 	return report, nil
+}
+
+type deleteResult struct {
+	Name string
+	Err  error
+}
+
+// deleteTargets runs independent repository deletions concurrently while
+// limiting the number of in-flight API operations. Results stay in target
+// order so output and reports remain deterministic.
+func (r *DeleteRunner) deleteTargets(
+	ctx context.Context,
+	targets []github.Repository,
+) []deleteResult {
+	results := make([]deleteResult, len(targets))
+	workers := r.Concurrency
+	if workers <= 0 {
+		workers = 1
+	}
+	if workers > len(targets) {
+		workers = len(targets)
+	}
+
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for range workers {
+		go func() {
+			defer wg.Done()
+			for index := range jobs {
+				name := targets[index].Name
+				if err := ctx.Err(); err != nil {
+					results[index] = deleteResult{Name: name, Err: err}
+					continue
+				}
+				results[index] = deleteResult{Name: name, Err: r.deleteOne(ctx, targets[index])}
+			}
+		}()
+	}
+	for index := range targets {
+		jobs <- index
+	}
+	close(jobs)
+	wg.Wait()
+	return results
 }
 
 // deleteOne re-fetches the repository immediately before deleting it. This
@@ -191,7 +237,11 @@ func (r *DeleteRunner) deleteOne(ctx context.Context, target github.Repository) 
 		return fmt.Errorf("refusing to delete: repository is now owned by %q", fresh.Owner.Login)
 	}
 	if !strings.EqualFold(fresh.Name, target.Name) {
-		return fmt.Errorf("refusing to delete: repository name changed from %q to %q", target.Name, fresh.Name)
+		return fmt.Errorf(
+			"refusing to delete: repository name changed from %q to %q",
+			target.Name,
+			fresh.Name,
+		)
 	}
 	if err := r.Client.DeleteRepository(ctx, r.Owner, fresh.Name); err != nil {
 		return err
@@ -227,13 +277,23 @@ func (r *DeleteRunner) printPlan(plan DeletePlan) {
 		fmt.Fprintln(out)
 	}
 	if len(plan.Duplicates) > 0 {
-		fmt.Fprintf(out, "Duplicates ignored (%d): %s\n\n", len(plan.Duplicates), strings.Join(plan.Duplicates, ", "))
+		fmt.Fprintf(
+			out,
+			"Duplicates ignored (%d): %s\n\n",
+			len(plan.Duplicates),
+			strings.Join(plan.Duplicates, ", "),
+		)
 	}
 }
 
 func (r *DeleteRunner) printSummary(report DeleteReport) {
 	out := r.out()
-	fmt.Fprintf(out, "\nDeleted %d of %d selected repositories.\n", len(report.Deleted), len(report.Plan.Targets))
+	fmt.Fprintf(
+		out,
+		"\nDeleted %d of %d selected repositories.\n",
+		len(report.Deleted),
+		len(report.Plan.Targets),
+	)
 	if len(report.Failed) > 0 {
 		fmt.Fprintf(out, "%d deletion(s) FAILED:\n", len(report.Failed))
 		for _, failure := range report.Failed {

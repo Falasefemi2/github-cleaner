@@ -71,7 +71,7 @@ func TestDeleteCommandFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, flag := range []string{"file", "execute", "dry-run", "yes"} {
+	for _, flag := range []string{"file", "execute", "dry-run", "yes", "concurrency"} {
 		if deleteCmd.Flags().Lookup(flag) == nil {
 			t.Errorf("missing --%s flag", flag)
 		}
@@ -84,9 +84,22 @@ func TestDeleteFlagValidation(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "execute and dry run", args: []string{"repo", "--execute", "--dry-run"}, want: "cannot be combined"},
-		{name: "yes without execute", args: []string{"repo", "--yes"}, want: "--yes requires --execute"},
+		{
+			name: "execute and dry run",
+			args: []string{"repo", "--execute", "--dry-run"},
+			want: "cannot be combined",
+		},
+		{
+			name: "yes without execute",
+			args: []string{"repo", "--yes"},
+			want: "--yes requires --execute",
+		},
 		{name: "no names", args: nil, want: "no repository names supplied"},
+		{
+			name: "invalid concurrency",
+			args: []string{"repo", "--concurrency", "0"},
+			want: "--concurrency must be at least 1",
+		},
 	}
 
 	for _, tt := range tests {

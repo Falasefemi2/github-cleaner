@@ -108,8 +108,12 @@ func TestNewModelValidation(t *testing.T) {
 
 func TestSearchAndSelection(t *testing.T) {
 	m := newTestModel(t, Options{
-		Repositories: []github.Repository{testRepo("alpha"), testRepo("beta"), testRepo("frontend-app")},
-		DryRun:       true,
+		Repositories: []github.Repository{
+			testRepo("alpha"),
+			testRepo("beta"),
+			testRepo("frontend-app"),
+		},
+		DryRun: true,
 	})
 
 	m, _ = press(t, m, keyRune('/'))
@@ -242,7 +246,9 @@ func TestConfirmCancel(t *testing.T) {
 }
 
 func TestLiveDeletion(t *testing.T) {
-	client := &fakeAPI{repos: []github.Repository{testRepo("alpha"), testRepo("beta"), testRepo("gamma")}}
+	client := &fakeAPI{
+		repos: []github.Repository{testRepo("alpha"), testRepo("beta"), testRepo("gamma")},
+	}
 	m := newTestModel(t, Options{
 		Repositories: client.repos,
 		Client:       client,
@@ -327,7 +333,8 @@ func TestOwnershipChangeBlocksDeletion(t *testing.T) {
 	if len(client.deleted) != 0 {
 		t.Fatalf("deleted after ownership change: %v", client.deleted)
 	}
-	if len(m.results) != 1 || m.results[0].Err == nil || !strings.Contains(m.results[0].Err.Error(), "now owned by") {
+	if len(m.results) != 1 || m.results[0].Err == nil ||
+		!strings.Contains(m.results[0].Err.Error(), "now owned by") {
 		t.Fatalf("results = %+v", m.results)
 	}
 }
@@ -356,7 +363,10 @@ func TestHiddenSelectionIsReported(t *testing.T) {
 }
 
 func TestHelpToggle(t *testing.T) {
-	m := newTestModel(t, Options{Repositories: []github.Repository{testRepo("alpha")}, DryRun: true})
+	m := newTestModel(
+		t,
+		Options{Repositories: []github.Repository{testRepo("alpha")}, DryRun: true},
+	)
 	m, _ = press(t, m, keyRune('?'))
 	if !m.help {
 		t.Fatal("help not shown")

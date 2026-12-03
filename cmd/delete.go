@@ -17,10 +17,11 @@ import (
 
 func newDeleteCmd() *cobra.Command {
 	var (
-		fileName  string
-		execute   bool
-		dryRun    bool
-		assumeYes bool
+		fileName    string
+		execute     bool
+		dryRun      bool
+		assumeYes   bool
+		concurrency int
 	)
 
 	cmd := &cobra.Command{
@@ -84,11 +85,12 @@ Examples:
 			}
 
 			runner := &app.DeleteRunner{
-				Client:  rt.client,
-				Owner:   rt.cfg.Owner,
-				Out:     cmd.OutOrStdout(),
-				DryRun:  !execute || dryRun,
-				Confirm: confirm,
+				Client:      rt.client,
+				Owner:       rt.cfg.Owner,
+				Out:         cmd.OutOrStdout(),
+				DryRun:      !execute || dryRun,
+				Confirm:     confirm,
+				Concurrency: concurrency,
 			}
 
 			report, err := runner.Run(ctx, names)
@@ -99,16 +101,31 @@ Examples:
 				return nil
 			}
 			if len(report.Failed) > 0 {
-				return fmt.Errorf("%d of %d deletion(s) failed", len(report.Failed), len(report.Plan.Targets))
+				return fmt.Errorf(
+					"%d of %d deletion(s) failed",
+					len(report.Failed),
+					len(report.Plan.Targets),
+				)
 			}
 			return nil
 		},
 	}
 
-	cmd.Flags().StringVar(&fileName, "file", "", "read repository names from a file (one per line; # comments allowed)")
-	cmd.Flags().BoolVar(&execute, "execute", false, "actually delete repositories (default is dry run)")
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "force preview mode; cannot be combined with --execute")
+	cmd.Flags().
+		StringVar(&fileName, "file", "", "read repository names from a file (one per line; # comments allowed)")
+	cmd.Flags().
+		BoolVar(&execute, "execute", false, "actually delete repositories (default is dry run)")
+	cmd.Flags().
+		BoolVar(&dryRun, "dry-run", false, "force preview mode; cannot be combined with --execute")
 	cmd.Flags().BoolVar(&assumeYes, "yes", false, "skip the typed confirmation; requires --execute")
+	cmd.Flags().
+		IntVar(&concurrency, "concurrency", 4, "maximum repositories to delete concurrently")
+	cmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		if concurrency < 1 {
+			return errors.New("--concurrency must be at least 1")
+		}
+		return nil
+	}
 	return cmd
 }
 
@@ -116,7 +133,11 @@ Examples:
 // including EOF, aborts.
 func typedConfirmation(in io.Reader, out io.Writer) app.ConfirmFunc {
 	return func(_ context.Context, plan app.DeletePlan) (bool, error) {
-		fmt.Fprintf(out, "\nType \"delete\" to confirm deletion of %d repository(ies): ", len(plan.Targets))
+		fmt.Fprintf(
+			out,
+			"\nType \"delete\" to confirm deletion of %d repository(ies): ",
+			len(plan.Targets),
+		)
 		reader := bufio.NewReader(in)
 		line, err := reader.ReadString('\n')
 		if err != nil && !errors.Is(err, io.EOF) {

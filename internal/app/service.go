@@ -29,7 +29,9 @@ type AccountMismatchError struct {
 func (e *AccountMismatchError) Error() string {
 	return fmt.Sprintf(
 		"authenticated as %q but configured owner is %q; refusing to operate on another account (set GITHUB_OWNER=%q only if intentional)",
-		e.Authenticated, e.Configured, e.Authenticated,
+		e.Authenticated,
+		e.Configured,
+		e.Authenticated,
 	)
 }
 

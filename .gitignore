@@ -2,6 +2,19 @@
 /github-cleaner.exe
 /github-cleaner
 /dist/
+*.exe
+*.exe~
+*.test
+*.out
+
+# Local Go build/test caches
+/.build-cache/
+/.go-cache/
+/.test-cache/
+/.gocache/
+
+# Local rebuild notes and learning material
+/local/
 
 # Local secrets (never commit tokens)
 .env
@@ -14,5 +27,25 @@
 /repos-to-delete.txt
 
 # Test output
-*.test
 coverage.out
+coverage.html
+coverage/
+*.prof
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Editor and IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini
